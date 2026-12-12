@@ -10,7 +10,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Un trace id a pedido, para poder probar qué pasa cuando sí hay uno. */
 private class FakeTraceContext(
     private val trace: String?,
     private val span: String? = null,
@@ -42,13 +41,6 @@ class TraceContextFilterTest {
         assertEquals("span-9", duranteSpan)
     }
 
-    /**
-     * Lo que no puede pasar: que el contexto quede pegado al thread.
-     *
-     * Tomcat reutiliza los threads entre pedidos, así que un trace id que no se limpia
-     * se le cuelga al siguiente, que loguearía con el id de otro. Este test falla si se
-     * borra el finally del filtro.
-     */
     @Test
     fun `limpia el MDC cuando termina`() {
         pasarPorElFiltro("abc123", "span-9") { _, _ ->
@@ -69,8 +61,6 @@ class TraceContextFilterTest {
         assertNull(MDC.get(TraceContextFilter.SPAN_ID))
     }
 
-    // Sin el agente, la API de New Relic devuelve vacío. No se agrega nada y la app
-    // funciona igual: por eso los tests y el desarrollo local no lo necesitan.
     @Test
     fun `sin trace id no ensucia el MDC`() {
         var durante: String? = "sin tocar"

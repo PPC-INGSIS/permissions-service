@@ -16,17 +16,6 @@ import snippetsearcher.permissions.TestcontainersConfiguration
 import java.util.UUID
 import kotlin.test.assertEquals
 
-/**
- * Quién puede operar sobre los accesos de un snippet.
- *
- * Hasta ahora Permisos **validaba** el token pero no **autorizaba** la operación: el usuario al que
- * afectaba el pedido venía en el body o en el query, no del `sub`. Con un token válido cualquiera
- * —y todo usuario logueado tiene uno— se podía registrar un acceso sobre un snippet ajeno, borrar
- * los accesos de cualquiera, o enumerar los snippets de otro.
- *
- * Todas las reglas se deciden con esta misma tabla: el dueño de un snippet es la fila con rol
- * `OWNER`. No hace falta saber nada de snippets.
- */
 @Import(TestcontainersConfiguration::class)
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -38,8 +27,6 @@ class PermissionAuthorizationTest(
         val snippetId = UUID.randomUUID()
         registrar(ANA, snippetId, ANA, "OWNER").andExpect { status { isCreated() } }
 
-        // Beto se registra como dueño del snippet de Ana: la clave es (snippet, usuario), así que
-        // antes no chocaba con la fila de Ana y Beto quedaba dueño también
         registrar(BETO, snippetId, BETO, "OWNER").andExpect { status { isForbidden() } }
 
         consultar(BETO, snippetId).andExpect { status { isNotFound() } }
@@ -57,7 +44,6 @@ class PermissionAuthorizationTest(
         val snippetId = UUID.randomUUID()
         registrar(ANA, snippetId, ANA, "OWNER")
 
-        // Beto se da acceso de lectura a sí mismo sobre el snippet de Ana
         registrar(BETO, snippetId, BETO, "READ").andExpect { status { isForbidden() } }
 
         consultar(BETO, snippetId).andExpect { status { isNotFound() } }
@@ -88,7 +74,6 @@ class PermissionAuthorizationTest(
         consultar(ANA, snippetId).andExpect { status { isOk() } }
     }
 
-    // Un lector tampoco: compartir y borrar siguen siendo solo del dueño
     @Test
     fun `un lector no puede borrar los accesos ni compartir`() {
         val snippetId = UUID.randomUUID()
@@ -101,7 +86,6 @@ class PermissionAuthorizationTest(
         registrar(BETO, snippetId, CARLA, "READ").andExpect { status { isForbidden() } }
     }
 
-    // Preguntar por el acceso de otro contaría quién tiene acceso a qué
     @Test
     fun `consultar el rol de otro usuario responde 403`() {
         val snippetId = UUID.randomUUID()
@@ -110,7 +94,6 @@ class PermissionAuthorizationTest(
         consultar(BETO, snippetId, sobre = ANA).andExpect { status { isForbidden() } }
     }
 
-    // Y listar los de otro dejaría enumerar sus snippets
     @Test
     fun `listar los accesos de otro usuario responde 403`() {
         mockMvc
@@ -120,12 +103,6 @@ class PermissionAuthorizationTest(
             }.andExpect { status { isForbidden() } }
     }
 
-    /**
-     * El mensaje del 403 es el mismo para todos los casos, a propósito.
-     *
-     * Decir *por qué* no se puede —"ese snippet ya tiene dueño", "no sos el dueño"— le contaría a
-     * cualquiera si un snippet existe y de quién es, que es justo lo que no se cuenta.
-     */
     @Test
     fun `el 403 no cuenta por que`() {
         val snippetId = UUID.randomUUID()

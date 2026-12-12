@@ -13,13 +13,7 @@ import snippetsearcher.permissions.TestcontainersConfiguration
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Que los logs salgan en JSON no es algo que se vea mirando el código: depende de una
- * property. Estos tests leen la salida real y la parsean.
- *
- * Va con @SpringBootTest porque el formato lo configura Boot al levantar el contexto:
- * sin contexto, logback usa su default y la salida no es JSON.
- */
+// Con @SpringBootTest: el formato JSON lo configura Boot al levantar el contexto
 @SpringBootTest
 @Import(TestcontainersConfiguration::class)
 @ExtendWith(OutputCaptureExtension::class)
@@ -33,8 +27,7 @@ class JsonLoggingTest {
         .lineSequence()
         .last { texto in it && it.trimStart().startsWith("{") }
 
-    // ECS anida: el trace.id del MDC sale como {"trace":{"id":"..."}}, no como una clave
-    // con punto. Por eso el path navega con puntos.
+    // ECS anida: trace.id sale como {"trace":{"id":"..."}}
     private fun campo(
         linea: String,
         nombre: String,
@@ -50,7 +43,6 @@ class JsonLoggingTest {
         assertEquals("permissions", campo(linea, "service.name"))
     }
 
-    // Lo que hace que un log se pueda cruzar con la traza de Snippets
     @Test
     fun `lo que esta en el MDC sale en la linea`(output: CapturedOutput) {
         MDC.put(TraceContextFilter.TRACE_ID, "abc123")

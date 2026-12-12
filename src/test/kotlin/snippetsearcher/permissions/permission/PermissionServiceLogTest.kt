@@ -14,12 +14,6 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Los cambios de estado de Permisos quedan en el log: es lo que permite contestar después
- * "¿quién le dio acceso a este snippet?", y en New Relic sale con el trace id del pedido.
- *
- * Mismas anotaciones que PermissionServiceTest: Spring reusa ese contexto en vez de levantar otro.
- */
 @SpringBootTest
 @Import(TestcontainersConfiguration::class)
 class PermissionServiceLogTest
@@ -39,7 +33,6 @@ class PermissionServiceLogTest
             assertEquals("Acceso READ registrado: snippet $snippetId, usuario $usuario", logs.single())
         }
 
-        // Un 409 no cambia nada: no hay estado nuevo que contar
         @Test
         fun `registrar un acceso que ya existe no loguea`() {
             val snippetId = UUID.randomUUID()
@@ -62,7 +55,6 @@ class PermissionServiceLogTest
             assertEquals("Borrados 2 accesos del snippet $snippetId", logs.single())
         }
 
-        // Los INFO de PermissionService mientras corre el bloque, ya con los argumentos reemplazados
         private fun infosDuring(block: () -> Unit): List<String> {
             val logger = LoggerFactory.getLogger(PermissionService::class.java) as Logger
             val appender = ListAppender<ILoggingEvent>().apply { start() }
