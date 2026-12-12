@@ -61,7 +61,6 @@ class PermissionServiceTest
             assertEquals(false, repository.existsById(SnippetPermissionId(snippetId, someUser)))
         }
 
-        // La clave es (snippet, usuario): el mismo usuario en otro snippet es otro acceso
         @Test
         fun `el mismo usuario puede tener acceso a varios snippets`() {
             val primero = UUID.randomUUID()
@@ -69,7 +68,6 @@ class PermissionServiceTest
 
             val otroDueno = usuarioNuevo()
             service.register(someUser, primero, someUser, "OWNER")
-            // El segundo es de otro, que se lo comparte: un usuario accede a snippets propios y ajenos
             service.register(otroDueno, segundo, otroDueno, "OWNER")
             val result = service.register(otroDueno, segundo, someUser, "READ")
 
@@ -115,13 +113,7 @@ class PermissionServiceTest
             assertIs<RegisterAccessResult.UserIdTooLong>(result)
         }
 
-        /**
-         * El caso que motivó insertIfAbsent: con existsById + save, varios hilos pasan el
-         * chequeo y el segundo en commitear revienta contra la PK, lo que sale como 500.
-         *
-         * Es probabilístico por naturaleza: la barrera hace que larguen juntos para que la
-         * ventana se abra, pero lo que prueba es que no hay ventana que abrir.
-         */
+        // Los hilos largan juntos para forzar la carrera: con existsById + save, uno fallaba contra la PK
         @Test
         fun `altas simultaneas del mismo acceso no fallan y gana una sola`() {
             val snippetId = UUID.randomUUID()
@@ -178,7 +170,6 @@ class PermissionServiceTest
             assertNull(service.findRole(snippetId, "auth0|00000000000000000000000b"))
         }
 
-        // Tener acceso a un snippet no da acceso a otro: la consulta mira la clave entera
         @Test
         fun `el acceso a un snippet no alcanza para otro`() {
             val suyo = UUID.randomUUID()
@@ -189,8 +180,7 @@ class PermissionServiceTest
             assertNull(service.findRole(ajeno, someUser))
         }
 
-        // Los tests comparten la base, asi que listar "todo lo de un usuario" solo da un
-        // resultado estable si el usuario es nuevo en cada test
+        // Usuario nuevo por test: la base es compartida
         private fun usuarioNuevo() = "auth0|${UUID.randomUUID()}"
 
         @Test
@@ -230,7 +220,6 @@ class PermissionServiceTest
             assertEquals(emptyList(), service.accessesOf(usuarioNuevo(), null))
         }
 
-        // Lo que no tiene que pasar: que el listado de uno traiga los accesos de otro
         @Test
         fun `listar no mezcla los accesos de otros usuarios`() {
             val snippetId = UUID.randomUUID()
@@ -258,7 +247,6 @@ class PermissionServiceTest
             assertNull(service.findRole(snippetId, invitado))
         }
 
-        // Lo que no tiene que pasar: que borrar un snippet se lleve los accesos de otro
         @Test
         fun `borrar los accesos de un snippet no toca los de otros`() {
             val borrado = UUID.randomUUID()
@@ -272,7 +260,6 @@ class PermissionServiceTest
             assertEquals(Role.OWNER, service.findRole(otro, duenio))
         }
 
-        // El reintento de Snippets: repetir el pedido no falla ni cambia el resultado
         @Test
         fun `borrar los accesos de un snippet sin accesos devuelve cero`() {
             val snippetId = UUID.randomUUID()
@@ -280,12 +267,10 @@ class PermissionServiceTest
             service.register(duenio, snippetId, duenio, "OWNER")
             service.deleteAccessesOf(duenio, snippetId)
 
-            // Sigue siendo idempotente: sin dueño no hay nada que borrar, y eso no es falta de permisos
             assertEquals(0, assertIs<DeleteAccessesResult.Deleted>(service.deleteAccessesOf(duenio, snippetId)).count)
         }
 
-        // El índice de V2, sin pasar por el chequeo del servicio: es lo que queda si dos registros se cruzan.
-        // Sin el índice, el segundo INSERT entraría (la clave es snippet + usuario) y devolvería 1
+        // Prueba el índice de V2 directo, sin pasar por el chequeo del service
         @Test
         fun `la base no deja entrar un segundo dueno para el mismo snippet`() {
             val snippetId = UUID.randomUUID()
@@ -301,13 +286,7 @@ class PermissionServiceTest
             assertEquals(primero, repository.findByIdSnippetIdAndRole(snippetId, Role.OWNER)?.id?.userId)
         }
 
-        /**
-         * La carrera que cierra el índice: varios usuarios se registran como dueños del mismo snippet a la
-         * vez. Todos pasan el chequeo "¿tiene dueño?" antes de que alguno inserte. Sin el índice quedaban
-         * varios dueños; con el índice gana uno y el resto recibe NotOwner, nunca un 500 ni un 409.
-         *
-         * Se repite porque es probabilístico: en una sola vuelta los hilos pueden no cruzarse.
-         */
+        // Se repite porque es probabilístico: en una sola vuelta los hilos pueden no cruzarse
         @Test
         fun `varios usuarios registrandose como duenos a la vez dejan un solo dueno`() {
             repeat(VUELTAS_CARRERA) {
@@ -324,7 +303,6 @@ class PermissionServiceTest
             }
         }
 
-        // Larga todas las tareas a la vez y devuelve sus resultados en el mismo orden
         private fun enParalelo(tareas: List<() -> RegisterAccessResult>): List<RegisterAccessResult> {
             val listos = CountDownLatch(tareas.size)
             val largada = CountDownLatch(1)
@@ -342,7 +320,6 @@ class PermissionServiceTest
                     }
                 listos.await()
                 largada.countDown()
-                // Si alguna tiró excepción, get() la propaga y el test falla acá
                 return pendientes.map { it.get(TIMEOUT_SEGUNDOS, TimeUnit.SECONDS) }
             } finally {
                 pool.shutdown()

@@ -63,8 +63,7 @@ class SecurityConfigurationTest(
 
     @Test
     fun `un GET con read_snippets pasa la seguridad`() {
-        // GET /permissions existe pero exige userId: el 400 lo pone el controller, no la
-        // seguridad, asi que prueba que el token paso. Un 401 o un 403 serian la falla.
+        // El 400 lo pone el controller: prueba que el token pasó la seguridad
         mockMvc.get("/permissions") { with(readScope) }.andExpect { status { isBadRequest() } }
     }
 

@@ -27,12 +27,7 @@ class PermissionControllerTest(
         userId: String = SOME_USER,
     ) = """{"snippetId":"$snippetId","userId":"$userId","role":"$role"}"""
 
-    /**
-     * Registra un acceso. `caller` es quien pide: por default, el mismo usuario del acceso.
-     *
-     * Para un OWNER eso es lo correcto —uno se registra a si mismo—; para un READ hay que pasar al
-     * dueno del snippet, que es el unico que puede compartir.
-     */
+    // caller es quien pide: para un READ tiene que ser el dueño del snippet
     private fun registrar(
         snippetId: UUID,
         role: String,
@@ -93,7 +88,6 @@ class PermissionControllerTest(
         }
     }
 
-    // Sin esto la base lo rechaza por el largo de la columna y sale un 500
     @Test
     fun `POST permissions con un userId mas largo que la columna responde 400`() {
         val largo = "a".repeat(SnippetPermissionId.MAX_USER_ID_LENGTH + 1)
@@ -104,7 +98,6 @@ class PermissionControllerTest(
         }
     }
 
-    // Se consulta como el propio userId: solo se puede preguntar por los accesos de uno mismo
     private fun consultar(
         snippetId: Any,
         userId: String = SOME_USER,
@@ -143,8 +136,6 @@ class PermissionControllerTest(
         }
     }
 
-    // La razon de que el userId sea query param: en el path, Tomcat rechaza varios de
-    // estos caracteres por defecto, incluso codificados, y nunca se llegaria al controller
     @Test
     fun `GET permissions acepta un userId con caracteres raros`() {
         val raros = listOf("auth0|abc", "waad|tenant/user", "oidc|user@example.com")
@@ -176,8 +167,7 @@ class PermissionControllerTest(
         }
     }
 
-    // Usuario nuevo por test: la base es compartida y listar "todo lo de un usuario"
-    // solo da un resultado estable si nadie mas lo toco
+    // Usuario nuevo por test: la base es compartida
     private fun usuarioNuevo() = "auth0|${UUID.randomUUID()}"
 
     private fun listar(
@@ -223,7 +213,6 @@ class PermissionControllerTest(
         }
     }
 
-    // Sin accesos no es un error: el usuario existe y la respuesta es "ninguno"
     @Test
     fun `GET permissions de un usuario sin accesos responde 200 con lista vacia`() {
         listar(usuarioNuevo()).andExpect {
@@ -300,13 +289,9 @@ class PermissionControllerTest(
     private companion object {
         const val SOME_USER = "auth0|65f3a1b2c3d4e5f6a7b8c9d0"
 
-        // El sub del token es quien pide, y Permisos autoriza con eso: ya no alcanza un token generico
-
-        // Registrar un acceso es escribir: exige write:snippets (la seguridad se prueba en SecurityConfigurationTest)
         fun escribiendo(sub: String) =
             jwt().jwt { it.subject(sub) }.authorities(SimpleGrantedAuthority("SCOPE_write:snippets"))
 
-        // Consultar es leer: exige read:snippets
         fun leyendo(sub: String) =
             jwt().jwt { it.subject(sub) }.authorities(SimpleGrantedAuthority("SCOPE_read:snippets"))
     }

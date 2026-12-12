@@ -8,11 +8,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
 
-/**
- * Quién puede entrar. Validar el token (firma, iss, aud, exp) lo configura application.properties;
- * acá se decide qué rutas lo exigen y con qué scope (presentación de Auth0, diap. 48).
- * La regla sale del método HTTP, igual que en Snippets: leer pide read:snippets y cambiar, write:snippets.
- */
 @Configuration
 class SecurityConfiguration {
     @Bean
@@ -20,8 +15,7 @@ class SecurityConfiguration {
         http
             .authorizeHttpRequests {
                 it
-                    // El healthcheck pega sin token: con 401 marcaría como caído a un contenedor sano.
-                    // Va primero: Spring usa la primera regla que coincide, y el healthcheck también es un GET
+                    // Va primero: el healthcheck pega sin token y Spring usa la primera regla que coincide
                     .requestMatchers("/actuator/health/**")
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, "/**")
@@ -29,9 +23,8 @@ class SecurityConfiguration {
                     .anyRequest()
                     .hasAuthority("SCOPE_write:snippets")
             }.oauth2ResourceServer { it.jwt(withDefaults()) }
-            // Con Bearer no hay sesión: cada pedido trae su token y cualquier réplica lo valida
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
-            // CSRF abusa de las cookies que el browser manda solo; el header Authorization no se manda solo
+            // Sin cookies no hay CSRF: el token va en el header Authorization
             .csrf { it.disable() }
         return http.build()
     }

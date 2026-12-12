@@ -18,15 +18,7 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Los otros tests de controller usan MockMvc, que no levanta Tomcat: arma el request
- * y se lo da directo a Spring. Por eso no ven lo que Tomcat rechaza antes.
- *
- * Esto importa para el userId, que es el "sub" de Auth0 y puede traer "|", "/" o "@".
- * Tomcat rechaza varios de esos en el path por defecto, incluso percent-encoded, y
- * responde 400 sin que el controller se entere. Por eso el userId va como query param,
- * y por eso este test pasa por un servidor de verdad.
- */
+// Con servidor real: MockMvc no levanta Tomcat, que es quien rechaza estos caracteres en el path
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration::class, FakeJwtConfiguration::class)
 class PermissionHttpTest(
@@ -38,12 +30,10 @@ class PermissionHttpTest(
 
     private val http: HttpClient = HttpClient.newHttpClient()
 
-    /** Consulta como el propio `userId`: el token es el sub (ver FakeJwtConfiguration). */
     private fun consultar(
         snippetId: UUID,
         userId: String,
     ): HttpResponse<String> {
-        // Se consulta como el propio userId: el sub no puede viajar en el token, así que se elige acá
         jwtSubject.value = userId
         val query = URLEncoder.encode(userId, StandardCharsets.UTF_8)
         val request =
@@ -57,7 +47,6 @@ class PermissionHttpTest(
 
     @Test
     fun `un userId con caracteres raros llega entero al controller`() {
-        // "/" y "@" son los que Tomcat rechazaria en el path; "|" es el separador de Auth0
         val raros = listOf("auth0|abc123", "waad|tenant/usuario", "oidc|persona@example.com")
 
         raros.forEach { userId ->
@@ -67,7 +56,6 @@ class PermissionHttpTest(
             val response = consultar(snippetId, userId)
 
             assertEquals(200, response.statusCode(), "fallo con userId=$userId")
-            // Que vuelva igual prueba que no se perdio ni se corto en el camino
             assertTrue(response.body().contains("\"role\":\"OWNER\""), "fallo con userId=$userId")
         }
     }

@@ -9,20 +9,8 @@ import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
 
-/**
- * Pone el trace id del pedido en el MDC, para que lo lleve **toda** línea de log.
- *
- * El MDC es el contexto aparte del mensaje: se carga una vez cuando entra el request y
- * el formato estructurado lo agrega a cada línea sin que nadie lo escriba. Así el
- * mensaje cuenta solo lo que pasó y el "de qué pedido" va al lado.
- *
- * El trace id lo genera el agente de New Relic y lo propaga entre servicios, así que es
- * el mismo número que usa quien nos llamó. Sin el agente no hay id y no se agrega nada:
- * la app corre igual en local y en los tests.
- *
- * Va primero de todos los filtros a propósito: lo que loguee un filtro que corra antes
- * saldría sin trace id.
- */
+// Pone el trace id de New Relic en el MDC para que salga en cada log.
+// Va primero para cubrir también lo que logueen los otros filtros.
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class TraceContextFilter(
@@ -38,8 +26,7 @@ class TraceContextFilter(
             traceContext.spanId().putIfNotBlank(SPAN_ID)
             filterChain.doFilter(request, response)
         } finally {
-            // Sin esto el contexto queda pegado al thread, y Tomcat los reutiliza: el
-            // próximo pedido loguearía con el trace id del anterior.
+            // Tomcat reutiliza los threads: sin esto, el próximo pedido heredaría el trace id
             MDC.remove(TRACE_ID)
             MDC.remove(SPAN_ID)
         }
